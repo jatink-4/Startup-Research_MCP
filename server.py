@@ -97,4 +97,130 @@ def github_stats(org: str) -> dict:
         "top_repos": top_repos,
         "top_languages": top_languages,
     }
+  Tool: latest_news
+# ---------------------------------------------------------------------------
+@mcp.tool()
+def latest_news(company: str, limit: int = 5) -> dict:
+    """Fetch recent news headlines for a company via Google News RSS.
+ 
+    Args:
+        company: Company name to search for, e.g. "Cursor AI"
+        limit: Max number of headlines to return (default 5)
+    """
+    feed_url = f"https://news.google.com/rss/search?q={quote_plus(company)}"
+    parsed = feedparser.parse(feed_url)
+ 
+    articles = []
+    for entry in parsed.entries[:limit]:
+        source = entry.get("source")
+        articles.append(
+            {
+                "headline": entry.get("title"),
+                "date": entry.get("published"),
+                "link": entry.get("link"),
+                "source": source.get("title") if isinstance(source, dict) else None,
+            }
+        )
+ 
+    return {"company": company, "article_count": len(articles), "articles": articles}
+ 
+ 
+# ---------------------------------------------------------------------------
+# Tool: website_summary
+# ---------------------------------------------------------------------------
+@mcp.tool()
+def website_summary(url: str) -> dict:
+    """Fetch a company website and extract title, meta description, and key
+    nav links (About / Careers / Pricing / Product).
+ 
+    Args:
+        url: Full URL of the company site, e.g. "https://cursor.com"
+    """
+    if not url.startswith("http"):
+        url = f"https://{url}"
+ 
+    try:
+        resp = requests.get(url, headers=HEADERS, timeout=TIMEOUT)
+        resp.raise_for_status()
+    except requests.RequestException as e:
+        return {"url": url, "error": str(e)}
+ 
+    soup = BeautifulSoup(resp.text, "html.parser")
+ 
+    title = soup.title.string.strip() if soup.title and soup.title.string else None
+ 
+    meta_desc = None
+    tag = soup.find("meta", attrs={"name": "description"}) or soup.find(
+        "meta", attrs={"property": "og:description"}
+    )
+    if tag and tag.get("content"):
+        meta_desc = tag["content"].strip()
+ 
+    keywords = ("about", "career", "job", "pricing", "product", "customer")
+    key_links = {}
+    for a in soup.find_all("a", href=True):
+        text = (a.get_text() or "").strip().lower()
+        href = a["href"].lower()
+        for kw in keywords:
+            if kw in text or kw in href:
+                key_links.setdefault(kw, urljoin(url, a["href"]))
+ 
+    return {
+        "url": url,
+        "title": title,
+        "meta_description": meta_desc,
+        "key_links": key_links,
+    }
+ 
+ 
+# ---------------------------------------------------------------------------
+# Tool: tech_stack_detection
+# ---------------------------------------------------------------------------
+SIGNATURES = {
+    "React": [r"react-dom", r"data-reactroot", r"__REACT"],
+    "Next.js": [r"__NEXT_DATA__", r"/_next/static"],
+    "Vue.js": [r"data-v-app", r"__VUE__"],
+    "Tailwind CSS": [r"tailwindcss", r"class=\"[^\"]*\b(flex|grid)-[a-z]+\b"],
+    "WordPress": [r"wp-content", r"wp-includes"],
+    "Webflow": [r"webflow\.js", r"data-wf-site"],
+    "Vercel": [r"vercel\.app", r"x-vercel-id"],
+    "Cloudflare": [r"cloudflare", r"cf-ray"],
+    "Google Analytics": [r"gtag\(", r"googletagmanager\.com"],
+    "Shopify": [r"cdn\.shopify\.com", r"Shopify\.theme"],
+}
+ 
+ 
+@mcp.tool()
+def tech_stack_detection(url: str) -> dict:
+    """Detect common frontend/hosting technologies used by a company website
+    via lightweight signature matching on page source and response headers.
+ 
+    Args:
+        url: Full URL of the company site, e.g. "https://cursor.com"
+    """
+    if not url.startswith("http"):
+        url = f"https://{url}"
+ 
+    try:
+        resp = requests.get(url, headers=HEADERS, timeout=TIMEOUT)
+        resp.raise_for_status()
+    except requests.RequestException as e:
+        return {"url": url, "error": str(e)}
+ 
+    haystack = resp.text + " " + " ".join(f"{k}:{v}" for k, v in resp.headers.items())
+ 
+    detected = [
+        tech
+        for tech, patterns in SIGNATURES.items()
+        if any(re.search(p, haystack, re.IGNORECASE) for p in patterns)
+    ]
+ 
+    return {"url": url, "detected_technologies": detected}
+ 
+ 
+
+# Boot
+
+if __name__ == "__main__":
+    mcp.run(transport="stdio")
  

@@ -12,9 +12,8 @@ HEADERS = {"User-Agent": "startup-research-mcp/0.3"}
 TIMEOUT = 10
  
  
-# ---------------------------------------------------------------------------
 # Tool: search_company
-# Heuristic stub for now. Swap in a real lookup (Crunchbase/Clearbit/etc.)
+
 @mcp.tool()
 def search_company(name: str) -> dict:
     """Resolve a company name into a canonical record (guessed domain, guessed
@@ -98,7 +97,7 @@ def github_stats(org: str) -> dict:
         "top_languages": top_languages,
     }
   Tool: latest_news
-# ---------------------------------------------------------------------------
+
 @mcp.tool()
 def latest_news(company: str, limit: int = 5) -> dict:
     """Fetch recent news headlines for a company via Google News RSS.
@@ -124,10 +123,9 @@ def latest_news(company: str, limit: int = 5) -> dict:
  
     return {"company": company, "article_count": len(articles), "articles": articles}
  
- 
-# ---------------------------------------------------------------------------
-# Tool: website_summary
-# ---------------------------------------------------------------------------
+
+# website_summary
+
 @mcp.tool()
 def website_summary(url: str) -> dict:
     """Fetch a company website and extract title, meta description, and key
@@ -172,10 +170,9 @@ def website_summary(url: str) -> dict:
         "key_links": key_links,
     }
  
- 
-# ---------------------------------------------------------------------------
-# Tool: tech_stack_detection
-# ---------------------------------------------------------------------------
+
+# : tech_stack_detection
+
 SIGNATURES = {
     "React": [r"react-dom", r"data-reactroot", r"__REACT"],
     "Next.js": [r"__NEXT_DATA__", r"/_next/static"],
@@ -217,9 +214,6 @@ def tech_stack_detection(url: str) -> dict:
  
     return {"url": url, "detected_technologies": detected}
  
- 
-
-# Boot
 
 if __name__ == "__main__":
     mcp.run(transport="stdio")
